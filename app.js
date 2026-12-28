@@ -453,7 +453,7 @@ sound.begin(stage,style);prev=performance.now();running=true;frame=requestAnimat
 }
 function pressed(d){return [...fingers.values()].includes(d)||keys.has(d===0?'Space':d<0?'ArrowLeft':'ArrowRight')||keys.has(d===0?'ArrowUp':d<0?'KeyA':'KeyD')||d===0&&keys.has('KeyW')}
 window.addEventListener('keydown',e=>{
-if($('mix').open)return
+if($('mix').open||$('installHelp').open)return
 if(!$('game').open){if($('intro').open&&['ArrowLeft','ArrowRight'].includes(e.code))profile(idx+(e.code==='ArrowLeft'?-1:1));return}
 if(['ArrowLeft','ArrowRight','Space','ArrowUp','KeyW','KeyD','KeyA'].includes(e.code)){e.preventDefault();keys.add(e.code)}
 })
@@ -510,7 +510,7 @@ statusBar()
 }
 function tick(now){
 if(!running)return
-if($('mix').open||document.hidden){prev=now;resetKeys();frame=requestAnimationFrame(tick);return}
+if($('mix').open||$('installHelp').open||document.hidden){prev=now;resetKeys();frame=requestAnimationFrame(tick);return}
 const dt=Math.min(.05,(now-prev)/1000);prev=now
 for(let i=0;i<4;i++)move(dt/4)
 paint()
@@ -526,16 +526,10 @@ frame=requestAnimationFrame(tick)
 const panel = document.getElementById('game')
 const mixer = document.getElementById('mix')
 const buttons = [...panel.querySelectorAll('.pad button[data-dir]')]
-const compact = matchMedia('(max-width:900px),(max-height:620px),(pointer:coarse)')
 const repaint = () => {
 for (const b of buttons) {
 b.classList.toggle('held', [...fingers.values()].includes(Number(b.dataset.dir)))
 }
-}
-function sizeGame() {
-if (!panel.open || !compact.matches) return
-const height = parseFloat(getComputedStyle(panel).gridTemplateRows.split(' ')[1])
-if (height > 0) panel.style.setProperty('--arena-w', Math.floor(height * 16 / 9) + 'px')
 }
 function reset() {
 resetKeys()
@@ -544,15 +538,9 @@ repaint()
 function syncDialog() {
 document.documentElement.classList.toggle('playing',panel.open)
 reset()
-sizeGame()
 }
 const dialogs = new MutationObserver(syncDialog)
 for (const el of [panel,mixer]) dialogs.observe(el,{attributeFilter:['open']})
-if ('ResizeObserver' in window) {
-const bounds = new ResizeObserver(sizeGame)
-for (const el of [panel,...panel.children]) if (el.id !== 'arena') bounds.observe(el)
-}
-window.addEventListener('resize',sizeGame)
 window.addEventListener('blur',reset)
 window.addEventListener('pagehide',reset)
 document.addEventListener('visibilitychange',reset)
@@ -570,16 +558,124 @@ repaint()
 }
 })
 }
-const hint = panel.querySelector('#arena + div')
-if (hint) {
-const original = hint.textContent
-const syncHint = () => {
-hint.textContent = compact.matches
-? '左右と「はばたく」を同時に押せるよ。赤い敵を上から踏んで、星を6こ集めよう！'
-: original
+const full=$('fullscreen')
+const root=document.documentElement
+const active=()=>document.fullscreenElement||document.webkitFullscreenElement
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone
+const enter=root.requestFullscreen||root.webkitRequestFullscreen
+const leave=document.exitFullscreen||document.webkitExitFullscreen
+const help=()=>{
+reset()
+if(!$('installHelp').open)$('installHelp').showModal()
 }
-syncHint()
-compact.addEventListener('change',syncHint)
+const update=()=>{
+full.textContent=active()?'縮小':enter?'全画面':'全画面案内'
+full.setAttribute('aria-pressed',String(!!active()))
+full.hidden=!!standalone&&!enter
+reset()
+}
+full.onclick=async()=>{
+try{
+if(active())await leave.call(document)
+else if(enter)await enter.call(root,{navigationUI:'hide'})
+else help()
+}catch{help()}
+}
+for(const ev of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,update)
+for(const ev of ['fullscreenerror','webkitfullscreenerror'])root.addEventListener(ev,help)
+panel.addEventListener('close',()=>{if(active()===root&&leave)Promise.resolve(leave.call(document)).catch(()=>{})})
+update()
+})()
+;
+;(()=>{
+const field=$('field'), base=paint
+const hud=document.createElement('div'), lives=document.createElement('span'), foe=new Image(), score=document.createElement('span')
+hud.id='cameraHud'
+foe.alt='ゴロモ'
+hud.append(lives,foe,score)
+$('done').before(hud)
+let last='',left=0,top=0,time=0,run=-1,geometry
+statusBar=()=>{
+const value=hearts+'-'+defeated+'-'+style
+if(last===value)return
+last=value
+lives.textContent='♥'.repeat(hearts)+'♡'.repeat(3-hearts)
+lives.style.color='#ff7886'
+foe.src=castSprites[7].src
+score.textContent=defeated+'/3'
+}
+const clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
+function size(){
+const w=field.clientWidth,h=field.clientHeight
+if(!w||!h)return
+const d=Math.min(devicePixelRatio||1,2,2400/Math.max(w,h))
+field.width=Math.round(w*d)
+field.height=Math.round(h*d)
+const pad=[...document.querySelectorAll('.pad button')].map(el=>el.getBoundingClientRect())
+const bounds=field.getBoundingClientRect()
+const foot=Math.max(0,bounds.bottom-Math.min(...pad.map(r=>r.top)))
+const head=Math.max(0,hud.getBoundingClientRect().bottom-bounds.top)
+const u=Math.max(w/16,Math.min(h/9,w/6))
+geometry={w,h,d,u,head,foot,margin:Math.max(20,pad[0].left-bounds.left,bounds.right-pad.at(-1).right)}
+}
+function invalidate(){geometry=null}
+window.addEventListener('resize',invalidate)
+if(window.ResizeObserver){
+const observer=new ResizeObserver(invalidate)
+for(const el of [field,hud,...document.querySelectorAll('.pad button')])observer.observe(el)
+}
+function guide(cx,cy,angle){
+ctx.save()
+ctx.translate(cx,cy)
+ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2)
+ctx.fillStyle='#162649d6';ctx.fill()
+ctx.rotate(angle)
+ctx.beginPath();ctx.moveTo(10,-5);ctx.lineTo(18,0);ctx.lineTo(10,5);ctx.fill()
+ctx.rotate(-angle)
+ctx.fillStyle='#ffe254';ctx.font='bold 16px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'
+ctx.fillText('★',0,1)
+ctx.restore()
+}
+paint=()=>{
+const reset=run!==token||!geometry
+if(reset)size()
+if(!geometry)return
+const {w,h,d,u,head,foot,margin}=geometry
+const dt=clamp(clock-time,0,.05)
+const playerX=x*u,playerY=(9-y-.545)*u
+const target=clamp(playerX-w*.5+vx*u*.11,0,16*u-w)
+const minY=head+u*.55+5,maxY=h-foot-u*.56-5
+const high=Math.min(0,.60*u-minY),low=Math.max(9*u-h,7.07*u-maxY)
+const aim=low<high?(low+high)/2:clamp(playerY-(minY+maxY)/2,high,low)
+if(reset||Math.abs(playerX-left-w*.5)>w*.7){left=target;top=aim}
+else{
+left+=(target-left)*(1-Math.exp(-dt*8))
+top+=(aim-top)*(1-Math.exp(-dt*9))
+}
+top=clamp(top,playerY-maxY,playerY-minY)
+time=clock;run=token
+ctx.save()
+ctx.setTransform(d,0,0,d,0,0)
+if(top<0)ctx.drawImage(bg,0,0,1440,2,-left,0,u*16,1-top)
+if(top+ h>9*u)ctx.drawImage(bg,0,808,1440,2,-left,9*u-top-1,16*u,h+top-9*u+1)
+ctx.save();ctx.translate(-left,-top);ctx.scale(u/90,u/90)
+base()
+ctx.restore()
+const hints={}
+for(const star of stars){
+if(star.got)continue
+const a=star.a*u-left,b=(9-star.b)*u-top
+const side=a<0?'l':a>w?'r':b<head-8?'t':b>h-foot+8?'b':''
+if(!side)continue
+const distance=Math.hypot(a-w/2,b-h/2)
+if(hints[side]?.distance<=distance)continue
+hints[side]={distance,a,b}
+}
+for(const {a,b} of Object.values(hints)){
+const cx=clamp(a,margin,w-margin),cy=clamp(b,head+20,h-foot-20)
+guide(cx,cy,Math.atan2(b-cy,a-cx))
+}
+ctx.restore()
 }
 })()
 ;
