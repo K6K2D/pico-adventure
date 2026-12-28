@@ -826,16 +826,36 @@ try{await event.prompt();if((await event.userChoice).outcome==='accepted')instal
 catch{$('installHelp').showModal()}
 }
 if(!('serviceWorker'in navigator)){status.textContent='オンラインで遊べます';return}
+let previous=navigator.serviceWorker.controller, pending=false
+function refresh(){
+if(!pending||$('game').open||document.hidden)return
+pending=false;location.reload()
+}
+navigator.serviceWorker.addEventListener('controllerchange',()=>{
+const next=navigator.serviceWorker.controller
+if(previous&&next&&previous!==next){
+pending=true
+status.textContent='新しいゲームに更新しました。コース選択へ戻ると反映されます。'
+refresh()
+}
+previous=next
+})
+$('game').addEventListener('close',refresh)
+document.addEventListener('visibilitychange',()=>{
+refresh()
+if(!document.hidden)navigator.serviceWorker.getRegistration().then(reg=>reg?.update()).catch(()=>{})
+})
 const failed=()=>{status.textContent='通信を確認して、もう一度ページを開いてね。'}
 navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{
 function watch(){
 const worker=reg.installing
 worker?.addEventListener('statechange',()=>{
 if(worker.state==='redundant'&&!reg.active)failed()
-if(worker.state==='installed'&&reg.active)status.textContent='更新があります。ゲームの画面をすべて閉じて開き直してね。'
+if(worker.state==='installed'&&reg.active)status.textContent='新しいゲームに更新中…'
 })
 }
 watch();reg.addEventListener('updatefound',watch)
+reg.update().catch(()=>{})
 return navigator.serviceWorker.ready
 }).then(reg=>{status.textContent=reg.waiting?'更新があります。ゲームの画面をすべて閉じて開き直してね。':'オフラインでも遊べます'}).catch(failed)
 })()
