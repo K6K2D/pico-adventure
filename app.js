@@ -453,7 +453,7 @@ sound.begin(stage,style);prev=performance.now();running=true;frame=requestAnimat
 }
 function pressed(d){return [...fingers.values()].includes(d)||keys.has(d===0?'Space':d<0?'ArrowLeft':'ArrowRight')||keys.has(d===0?'ArrowUp':d<0?'KeyA':'KeyD')||d===0&&keys.has('KeyW')}
 window.addEventListener('keydown',e=>{
-if($('mix').open||$('installHelp').open)return
+if($('mix').open||$('installHelp').open||$('prefs').open)return
 if(!$('game').open){if($('intro').open&&['ArrowLeft','ArrowRight'].includes(e.code))profile(idx+(e.code==='ArrowLeft'?-1:1));return}
 if(['ArrowLeft','ArrowRight','Space','ArrowUp','KeyW','KeyD','KeyA'].includes(e.code)){e.preventDefault();keys.add(e.code)}
 })
@@ -467,10 +467,10 @@ el.oncontextmenu=e=>e.preventDefault()
 function move(dt){
 clock+=dt
 const d=Number(pressed(1))-Number(pressed(-1)),water=stage===1
-if(!stun)vx+=(d*(water?4.1:5.4)-vx)*Math.min(1,dt*13)
+if(!stun)vx+=(d*(water?4.1:5.4)*(picoDash()?1.55:1)-vx)*Math.min(1,dt*13)
 x=Math.min(15.46,Math.max(.54,x+vx*dt))
 const last=y
-vy=Math.max(water?-3.7:-8,Math.min(water?5:7,vy+(pressed(0)?(water?18:31):(water?-11:-21))*dt))
+if(picoDive()&&!stun)vy=Math.max(water?-6:-11,vy-65*dt);else vy=Math.max(water?-3.7:-8,Math.min(water?5:7,vy+(pressed(0)?(water?18:31):(water?-11:-21))*dt))
 y+=vy*dt
 let floor=1.39
 for(let [l,r,z] of ledges[stage]){
@@ -510,7 +510,7 @@ statusBar()
 }
 function tick(now){
 if(!running)return
-if($('mix').open||$('installHelp').open||document.hidden){prev=now;resetKeys();frame=requestAnimationFrame(tick);return}
+if($('mix').open||$('installHelp').open||$('prefs').open||document.hidden){prev=now;resetKeys();frame=requestAnimationFrame(tick);return}
 const dt=Math.min(.05,(now-prev)/1000);prev=now
 for(let i=0;i<4;i++)move(dt/4)
 paint()
@@ -588,6 +588,74 @@ update()
 })()
 ;
 ;(()=>{
+const game=$('game'), pad=game.querySelector('.pad')
+const flap=pad.querySelector('[data-dir="0"]')
+const extra=[]
+const hotkeys={ShiftLeft:'dash',ShiftRight:'dash',ArrowDown:'dive',KeyS:'dive'}
+let standard=false
+function active(id){
+if(!standard)return false
+for(const code of keys)if(hotkeys[code]===id)return true
+for(const value of fingers.values())if(value===id)return true
+return false
+}
+window.picoDash=()=>active('dash')
+window.picoDive=()=>active('dive')
+function redraw(){
+for(const b of extra)b.classList.toggle('held',active(b.id))
+}
+const originalReset=resetKeys
+resetKeys=()=>{
+originalReset()
+for(const b of pad.querySelectorAll('.held'))b.classList.remove('held')
+}
+function add(id,label,shortcut,path){
+const b=document.createElement('button')
+b.id=id
+b.type='button'
+b.setAttribute('aria-label',label+'（長押し）')
+b.title=label+'（'+shortcut+'）'
+b.innerHTML='<svg viewBox="0 0 28 24" aria-hidden="true"><path d="'+path+'" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>'+label+'</span>'
+b.oncontextmenu=e=>e.preventDefault()
+b.onpointerdown=e=>{
+if(!standard||e.button!==0)return
+e.preventDefault()
+b.setPointerCapture(e.pointerId)
+fingers.set(e.pointerId,id)
+redraw()
+}
+b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{
+if(fingers.get(e.pointerId)===id)fingers.delete(e.pointerId)
+redraw()
+}
+extra.push(b)
+}
+add('dash','ダッシュ','Shift','M4 4L12 12 4 20 M15 4L23 12 15 20')
+add('dive','急降下','↓ / S','M5 3L14 10 23 3 M5 13L14 20 23 13')
+window.addEventListener('keydown',e=>{
+if(!standard||!hotkeys[e.code]||!game.open||!running||e.ctrlKey||e.metaKey||e.altKey)return
+if(document.querySelector('dialog[open]:not(#game)'))return
+if(e.code==='ArrowDown')e.preventDefault()
+keys.add(e.code)
+redraw()
+})
+window.addEventListener('keyup',e=>{
+if(!hotkeys[e.code])return
+keys.delete(e.code)
+redraw()
+})
+window.setPicoControls=mode=>{
+if(standard===(mode==='standard'))return
+resetKeys()
+standard=mode==='standard'
+pad.classList.toggle('standard',standard)
+if(standard)flap.before(...extra)
+else for(const b of extra)b.remove()
+window.dispatchEvent(new Event('resize'))
+}
+})()
+;
+;(()=>{
 const field=$('field'), base=paint
 const hud=document.createElement('div'), lives=document.createElement('span'), foe=new Image(), score=document.createElement('span')
 hud.id='cameraHud'
@@ -619,6 +687,7 @@ const u=Math.max(w/16,Math.min(h/9,w/6))
 geometry={w,h,d,u,head,foot,margin:Math.max(20,pad[0].left-bounds.left,bounds.right-pad.at(-1).right)}
 }
 function invalidate(){geometry=null}
+window.addEventListener('picoResize',invalidate)
 window.addEventListener('resize',invalidate)
 if(window.ResizeObserver){
 const observer=new ResizeObserver(invalidate)
@@ -653,6 +722,7 @@ left+=(target-left)*(1-Math.exp(-dt*8))
 top+=(aim-top)*(1-Math.exp(-dt*9))
 }
 top=clamp(top,playerY-maxY,playerY-minY)
+if($('viewSize').value==='wide'){left=0;top=0}
 time=clock;run=token
 ctx.save()
 ctx.setTransform(d,0,0,d,0,0)
@@ -661,6 +731,7 @@ if(top+ h>9*u)ctx.drawImage(bg,0,808,1440,2,-left,9*u-top-1,16*u,h+top-9*u+1)
 ctx.save();ctx.translate(-left,-top);ctx.scale(u/90,u/90)
 base()
 ctx.restore()
+if($('viewSize').value==='wide'){ctx.restore();return}
 const hints={}
 for(const star of stars){
 if(star.got)continue
@@ -677,6 +748,50 @@ guide(cx,cy,Math.atan2(b-cy,a-cx))
 }
 ctx.restore()
 }
+})()
+;
+;(()=>{
+const prefs=$('prefs'),size=$('viewSize'),mode=$('controlMode'),scale=$('scalePlay'),panel=$('game'),field=$('field')
+const key='pico-adventure.options.v1'
+function fit(){
+const w=panel.clientWidth,h=panel.clientHeight
+if(!w||!h)return
+let width=w,height=h
+if(size.value==='auto'){
+width=Math.min(w*.94,h*1.73)
+height=Math.min(h*.84,w*1.43)
+}else if(size.value==='wide'){
+width=Math.min(w*.97,Math.max(h*.56,h-205)*16/9)
+height=width*9/16
+}
+field.style.width=Math.round(width*scale.value/100)+'px'
+field.style.height=Math.round(height*scale.value/100)+'px'
+field.style.borderRadius=size.value==='full'&&+scale.value===100?'0':'14px'
+window.dispatchEvent(new Event('picoResize'))
+}
+function apply(){
+resetKeys()
+setPicoControls(mode.value)
+$('keyGuide').textContent=mode.value==='simple'?'左・右で移動。はばたくを長押しで上昇。':'移動中にダッシュ（Shift）で加速。急降下（↓）で素早く降りられます。'
+$('scaleValue').textContent=scale.value+'%'
+fit()
+try{localStorage.setItem(key,JSON.stringify([size.value,mode.value,scale.value]))}catch{$('remember').textContent='この画面を閉じるまでの設定です。'}
+}
+try{
+const [a,b,c]=JSON.parse(localStorage.getItem(key)||'[]')
+if(['auto','wide','full'].includes(a))size.value=a
+if(b==='standard')mode.value=b
+if(+c>=60&&+c<=100)scale.value=c
+}catch{}
+window.addEventListener('resize',fit)
+new MutationObserver(fit).observe(panel,{attributes:true,attributeFilter:['open']})
+if(window.ResizeObserver)new ResizeObserver(fit).observe(panel)
+for(const id of ['settingsBtn','homeSettings'])$(id).onclick=()=>{resetKeys();prefs.showModal()}
+$('prefsClose').onclick=()=>prefs.close()
+$('prefsReset').onclick=()=>{size.value='auto';scale.value=100;mode.value='simple';apply()}
+prefs.onclose=()=>{resetKeys();fit()}
+size.onchange=mode.onchange=scale.oninput=scale.onchange=apply
+apply()
 })()
 ;
 ;(function(){

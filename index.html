@@ -173,7 +173,56 @@ nav button[data-result="3"] small::after {content:'　★';color:#903b00}
   #game #done h3 {font-size:22px}
 }
 
-#install{border:2px solid #192b52;padding:9px 15px;border-radius:28px;background:#fff;color:#192b52;font-size:14px}#install[hidden]{display:none}#installHelp{width:min(92vw,420px);padding:22px;line-height:1.75}#installHelp h3{font-size:21px}#installHelp p{margin:12px 0}footer{margin:22px 0}#offline{color:#305f63}#play:disabled{opacity:.72}</style></head>
+#install{border:2px solid #192b52;padding:9px 15px;border-radius:28px;background:#fff;color:#192b52;font-size:14px}#install[hidden]{display:none}#installHelp{width:min(92vw,420px);padding:22px;line-height:1.75}#installHelp h3{font-size:21px}#installHelp p{margin:12px 0}footer{margin:22px 0}#offline{color:#305f63}#play:disabled{opacity:.72}#game .pad.standard {
+  --key:min(clamp(50px,16vmin,88px),calc((100vw - var(--left) - var(--right) - 22px) / 5.1));
+  gap:clamp(4px,1.4vmin,9px);
+}
+#game .pad.standard button[data-dir="0"] {margin-left:0}
+#game .pad.standard :is(#dash,#dive) {
+  display:grid;justify-items:center;align-content:center;
+  gap:2px;width:var(--key);height:var(--key);
+  font-size:clamp(10px,calc(var(--key)*.2),15px);
+  font-weight:800;letter-spacing:-.03em;white-space:nowrap;
+}
+#game .pad.standard :is(#dash,#dive) svg {
+  width:calc(var(--key)*.43);height:calc(var(--key)*.36);
+  pointer-events:none;
+}
+#game .pad.standard #dash {margin-left:auto;background:#005d73d9}
+#game .pad.standard #dive {background:#9e3650d9}
+#game .pad.standard :is(#dash,#dive):is(.held,:active) {
+  background:#ffcf3dee;color:#192b52;
+}
+#game #arena {background:radial-gradient(ellipse at center,#5079ae,#243965 70%,#152747)}
+#game #field {margin:auto;box-shadow:0 0 0 2px #ffffff55,0 6px 24px #06112f55}
+#prefs{width:min(420px,94vw);max-height:90dvh;padding:20px 24px;background:#fffcf3;color:#192b52;overscroll-behavior:contain}
+#prefs h3{font-size:22px;margin:0}
+#prefs label{display:block;margin:14px 0 6px;font-size:14px}
+#prefs select,#prefs input{display:block;width:100%;margin:0;accent-color:#603dd2}
+#prefs select{background:white;border:2px solid #c9d2e7;padding:9px;color:#192b52;font:inherit;font-size:16px;border-radius:12px}
+#scaleValue{float:right;color:#603dd2}
+#prefs input{height:32px}
+#prefs p{margin:9px 0;font-size:14px;line-height:1.6}
+#prefs #remember{font-size:12px;color:#516181}
+#prefs .row{position:sticky;bottom:-20px;background:#fffcf3;padding:10px 0}
+#prefs button,#homeSettings{border-radius:28px;padding:10px 16px;font-size:14px}
+#prefsReset,#homeSettings{background:#eeecfa;color:#32226d}
+#prefsClose{min-width:110px}
+#game #settingsBtn{background:#ffe569}
+#homeSettings{grid-column:1/-1;justify-content:center}
+@media(max-width:740px){#game #level{position:absolute;right:0;top:48px}#game .tools button{padding:0 6px;font-size:12px}}
+@media(max-width:405px){#game .tools button{padding:0 4px;font-size:11px}#game .tools>div{gap:3px}}
+@media(max-width:355px){#game .tools button{font-size:10px;min-width:40px;padding:0 3px}}
+@media(max-height:480px) and (min-width:560px){
+ #prefs[open]{width:min(740px,94vw);display:grid;grid-template-columns:1fr 1fr;column-gap:20px;padding:12px 20px}
+ #prefs h3{grid-column:1/3;font-size:18px}
+ #prefs label{margin:6px 0}
+ #prefs label[for=controlMode]{grid-area:2/2}
+ #controlMode{grid-area:3/2}
+ #keyGuide{grid-area:4/2/6/3}
+ #prefs .row{bottom:-12px}
+}
+</style></head>
 <body><header><div class="head"><h1><svg viewBox="0 0 72 60" aria-hidden="true"><g stroke="#192b52" stroke-width="3.3" stroke-linejoin="round"><path fill="#93dbff" d="M30 27Q16 26 3 15Q0 31 11 33Q7 40 20 41L36 44L58 40Q67 38 62 33Q72 28 69 15Q55 27 42 27Z"/><path fill="#ffd43d" d="M36 3L44 19L62 22L49 34L52 52L36 44L20 52L23 34L10 22L28 19Z"/><path stroke-linecap="round" d="M30 27v6m12-6v6"/></g></svg><strong>ピコ</strong>の大冒険</h1>
 <div class="row"><button class="mixBtn" onclick="sound.settings()">♪ 音量</button><div class="switch"><button id="smooth" onclick="styleSet(0)">立体ゲーム版</button><button id="bricks" onclick="styleSet(1)">レゴ風版</button></div></div></div></header>
 <main><div class="hero"><div class="screen"><img id="art" alt="" role="button" tabindex="0" title="大きく見る" onclick="expandArt()" onkeydown="if(event.key==='Enter')expandArt()"></div>
@@ -181,7 +230,7 @@ nav button[data-result="3"] small::after {content:'　★';color:#903b00}
 <button onclick="choose(0)"><img alt=""><span><small>01</small>青いかいだん</span></button>
 <button onclick="choose(1)"><img alt=""><span><small>02</small>あわの海</span></button>
 <button onclick="choose(2)"><img alt=""><span><small>03</small>みみやまの丘</span></button>
-<p id="story"></p><button id="play" onclick="play()">このコースで遊ぶ</button></nav></div>
+<p id="story"></p><button id="play" onclick="play()">このコースで遊ぶ</button><button id="homeSettings">画面と操作の設定</button></nav></div>
 <section><h2>なかま図鑑<span>CHARACTERS</span></h2><div id="cast"></div></section>
 <footer><span id="offline" role="status">オフラインで遊べるように準備中…</span><button id="install">ホーム画面に追加</button></footer><dialog id="installHelp"><h3>ホーム画面に追加</h3><p>ブラウザのバーが残る場合は、Safariでゲームを開き、共有 →「ホーム画面に追加」→「Webアプリとして開く」をオンにして追加。ホーム画面のピコから起動してね。</p><p>Android は Chrome のメニューで「ホーム画面に追加」または「アプリをインストール」を選びます。PC はアドレスバーのインストールボタンを使えます。</p><p>追加したアイコンから一度通信できる場所で開き、「オフラインでも遊べます」と出るまで待ってね。</p><form method="dialog"><button class="action">とじる</button></form></dialog></main>
 <dialog id="intro"><button class="close" aria-label="閉じる" onclick="$('intro').close()">×</button><div class="profile"><div class="portrait"><img id="pic" alt=""></div><div class="copy"><div id="no"></div><h3 id="who"></h3><p id="bio"></p><div class="row"><button onclick="profile(idx-1)">← まえ</button><button onclick="profile(idx+1)">つぎ →</button></div></div></div></dialog>
@@ -190,7 +239,19 @@ nav button[data-result="3"] small::after {content:'　★';color:#903b00}
 <label>BGM<input id="bgm" type="range" min="0" max="100" value="63"><output id="bgmVal">63%</output></label>
 <label>効果音<input id="sfx" type="range" min="0" max="100" value="78"><output id="sfxVal">78%</output></label>
 <div class="row"><button id="silence" onclick="sound.mute()">消音する</button><button onclick="$('mix').close()">とじる</button></div></dialog>
-<dialog id="game"><div class="tools"><button onclick="quit()">← もどる</button><span id="level"></span><div><button type="button" id="fullscreen">全画面</button><button class="mixBtn" onclick="sound.settings()">♪ 音量</button><button onclick="play()">やりなおす</button></div></div>
+<dialog id="game"><div class="tools"><button onclick="quit()">← もどる</button><span id="level"></span><div><button id="settingsBtn">設定</button><button type="button" id="fullscreen">全画面</button><button class="mixBtn" onclick="sound.settings()">♪ 音量</button><button onclick="play()">やりなおす</button></div></div>
 <div id="arena"><canvas id="field" width="1440" height="810"></canvas><div id="done" hidden><h3 id="win"></h3><p id="result"></p><div><button onclick="quit()">図鑑へ</button> <button class="action" id="next" onclick="choose((stage+1)%3);play()">次のコースへ</button></div></div></div>
 <div style="text-align:center;font-size:12px;margin-top:5px">赤い矢印のゴロモは上から踏んでね。横から当たると ♥ が１つ減るよ。</div><div class="pad"><button data-dir="-1">◀</button><button data-dir="1">▶</button><small>← → で移動　スペースで飛ぶ　赤い敵を上から踏もう！　★ 6 こでクリア</small><button data-dir="0">はばたく ↑</button></div></dialog>
+<dialog id="prefs" aria-labelledby="prefsTitle">
+<h3 id="prefsTitle">画面と操作</h3>
+<label for="viewSize">ゲーム画面</label>
+<select id="viewSize"><option value="auto">おまかせ ｜ 少し小さく</option><option value="wide">全体を見る ｜ 16:9</option><option value="full">画面いっぱい</option></select>
+<label for="scalePlay">さらにサイズを調整 <output id="scaleValue"></output></label>
+<input type="range" id="scalePlay" min="60" max="100" step="5" value="100">
+<label for="controlMode">操作ボタン</label>
+<select id="controlMode"><option value="simple">簡易版 ｜ 3ボタン</option><option value="standard">一般版 ｜ 5ボタン</option></select>
+<p id="keyGuide"></p>
+<p id="remember">設定はこのブラウザに保存されます。</p>
+<div class="row"><button id="prefsReset">初期設定</button><button class="action" id="prefsClose">決定</button></div>
+</dialog>
 <script src="./app.js"></script></body></html>
